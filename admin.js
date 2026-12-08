@@ -296,6 +296,8 @@
         el.soundVolumeInput.value = String(pct);
         el.soundVolumeLabel.textContent = pct + "%";
         el.soundCustomUrlInput.value = s.customAudioUrl || "";
+        el.soundCustomUrlInput.dataset.audioUrl = s.customAudioUrl || "";
+        el.soundCustomUrlInput.dataset.audioTitle = s.customAudioTitle || "";
         el.soundSfxInput.checked = s.sfxEnabled !== false;
       }
     } catch (_err) {
@@ -1145,6 +1147,8 @@
             });
             if (!result.res.ok) throw new Error(result.data.error || "Gagal unggah audio.");
             el.soundCustomUrlInput.value = result.data.audioUrl;
+            el.soundCustomUrlInput.dataset.audioUrl = result.data.audioUrl || "";
+            el.soundCustomUrlInput.dataset.audioTitle = result.data.title || "";
             el.soundModeSelect.value = "custom";
             showToast("Audio berhasil diunggah");
           } catch (err) {
@@ -1159,10 +1163,15 @@
       el.soundAdminForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         try {
+          const customAudioUrl = el.soundCustomUrlInput.value.trim();
+          const savedTitle =
+            el.soundCustomUrlInput.dataset.audioUrl === customAudioUrl
+              ? (el.soundCustomUrlInput.dataset.audioTitle || "").trim()
+              : "";
           const payload = {
             mode: el.soundModeSelect.value,
-            customAudioUrl: el.soundCustomUrlInput.value.trim(),
-            customAudioTitle: "Musik Custom Studio",
+            customAudioUrl: customAudioUrl,
+            customAudioTitle: savedTitle || "Musik Custom Studio",
             volume: Number(el.soundVolumeInput.value) / 100,
             sfxEnabled: el.soundSfxInput.checked,
           };

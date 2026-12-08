@@ -87,6 +87,8 @@
     docModalPrevBtn: document.getElementById("docModalPrevBtn"),
     docModalNextBtn: document.getElementById("docModalNextBtn"),
     docModalCloseBtn: document.getElementById("docModalCloseBtn"),
+    copyAddressBtn: document.getElementById("copyAddressBtn"),
+    backToTopBtn: document.getElementById("backToTopBtn"),
     toast: document.getElementById("toast"),
   };
 
@@ -1520,6 +1522,29 @@
         const secEl = document.getElementById(secId);
         if (secEl) observer.observe(secEl);
       });
+    }
+
+    if (el.copyAddressBtn) {
+      el.copyAddressBtn.addEventListener("click", function () {
+        copyText(data.BRAND.address, "Alamat gerai berhasil disalin");
+      });
+    }
+
+    if (el.backToTopBtn) {
+      el.backToTopBtn.addEventListener("click", function () {
+        if (typeof window.scrollTo === "function") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener(
+          "scroll",
+          function () {
+            el.backToTopBtn.hidden = (window.scrollY || 0) < 520;
+          },
+          { passive: true }
+        );
+      }
     }
   }
 

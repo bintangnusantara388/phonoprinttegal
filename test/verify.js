@@ -142,6 +142,11 @@ function createMockElement(tagName) {
       }
       return child;
     },
+    removeChild: (child) => {
+      const idx = children.indexOf(child);
+      if (idx >= 0) children.splice(idx, 1);
+      return child;
+    },
     addEventListener: (evt, fn) => {
       listeners[evt] = listeners[evt] || [];
       listeners[evt].push(fn);
@@ -188,6 +193,8 @@ function testAppRuntimeInVm() {
   tierButtons[1].setAttribute("data-tier", "kilat");
 
   const store = {};
+  const windowListeners = new Map();
+  let scrolledToOpts = null;
   const context = {
     URL: URL,
     URLSearchParams: URLSearchParams,
@@ -210,6 +217,14 @@ function testAppRuntimeInVm() {
     window: {
       location: { href: "http://127.0.0.1:4173/?sr=phono-print-tegal", search: "?sr=phono-print-tegal" },
       history: { replaceState: () => {} },
+      scrollY: 0,
+      scrollTo: (opts) => {
+        scrolledToOpts = opts;
+      },
+      addEventListener: (ev, fn) => {
+        if (!windowListeners.has(ev)) windowListeners.set(ev, []);
+        windowListeners.get(ev).push(fn);
+      },
       localStorage: {
         getItem: (k) => store[k] || null,
         setItem: (k, v) => {
@@ -303,7 +318,26 @@ function testAppRuntimeInVm() {
   elementsById.get("docModalCloseBtn").dispatch("click");
   assert.strictEqual(elementsById.get("docModal").hidden, true);
 
-  console.log("✓ Interactive runtime simulation test passed (search, filter, favorite, drawer, modal, pricing, printing, docs)");
+  // Copy store address & back-to-top scroll controls
+  elementsById.get("copyAddressBtn").dispatch("click");
+  assert.strictEqual(
+    elementsById.get("toast").textContent,
+    "Alamat gerai berhasil disalin",
+    "Copy address button should show confirmation toast"
+  );
+  const backToTopBtn = elementsById.get("backToTopBtn");
+  const scrollHandlers = windowListeners.get("scroll") || [];
+  assert(scrollHandlers.length >= 1, "Back-to-top should attach scroll handler");
+  context.window.scrollY = 600;
+  scrollHandlers.forEach((fn) => fn());
+  assert.strictEqual(backToTopBtn.hidden, false, "Back-to-top should appear after scrolling past 520px");
+  context.window.scrollY = 120;
+  scrollHandlers.forEach((fn) => fn());
+  assert.strictEqual(backToTopBtn.hidden, true, "Back-to-top should hide near top of page");
+  backToTopBtn.dispatch("click");
+  assert(scrolledToOpts && scrolledToOpts.top === 0, "Clicking back-to-top should scroll to top");
+
+  console.log("✓ Interactive runtime simulation test passed (search, filter, favorite, drawer, modal, pricing, printing, docs, utility controls)");
 }
 
 async function testHttpServer() {
@@ -596,6 +630,7 @@ function testStaticBuildBundle() {
     assert(fs.existsSync(path.join(tempSite, "app.js")), "Bundle missing app.js");
     assert(fs.existsSync(path.join(tempSite, "sound.js")), "Bundle missing sound.js");
     assert(fs.existsSync(path.join(tempSite, "data", "articles.json")), "Bundle missing articles.json");
+    assert(fs.existsSync(path.join(tempSite, "data", "sound-settings.json")), "Bundle missing sound-settings.json");
     assert(fs.existsSync(path.join(tempSite, "data", "themes.js")), "Bundle missing themes.js");
     assert(fs.existsSync(path.join(tempSite, "assets", "docs", "studio-toko.jpg")), "Bundle missing studio-toko.jpg");
     assert(!fs.existsSync(path.join(tempSite, "data", "admin-auth.json")), "Bundle must NEVER include admin-auth.json");
