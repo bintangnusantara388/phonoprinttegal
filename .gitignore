@@ -1,0 +1,9 @@
+# Credentials & local session secrets (never commit)
+data/admin-auth.json
+
+# Dependencies, OS & logs
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+_site/

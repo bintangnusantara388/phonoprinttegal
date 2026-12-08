@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Artikel &amp; Dokumentasi | PHONO PRINT TEGAL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body class="admin-body">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html#dokumentasi" class="brand-lockup">
+        <img
+          src="https://app.smstory.id/assets/uploads/sub_reseller/logo/2c17e5bcc4650ebccbeeedfe283ff2e4.png"
+          alt="Logo PHONO PRINT TEGAL"
+          class="brand-logo"
+          width="40"
+          height="42"
+        />
+        <div class="brand-text">
+          <span class="brand-name">ADMIN ARTIKEL • PHONO PRINT TEGAL</span>
+          <span class="brand-sub" id="storageStatusText">Memeriksa sesi admin...</span>
+        </div>
+      </a>
+
+      <div class="admin-header-actions">
+        <div class="admin-auth-controls" id="adminHeaderControls" hidden>
+          <span class="admin-user-pill" id="adminUserBadge">admin</span>
+          <button type="button" class="btn-fav-header" id="changePassBtn">Ganti Password</button>
+          <button type="button" class="btn-fav-header" id="exportJsonBtn">Export JSON</button>
+          <label class="btn-fav-header admin-import-label">
+            Import JSON
+            <input type="file" id="importJsonInput" accept="application/json" hidden />
+          </label>
+          <button type="button" class="btn-logout-header" id="logoutBtn">Logout</button>
+        </div>
+        <a href="index.html#dokumentasi" class="btn-wa-header admin-view-btn">
+          Lihat Website ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+    <!-- Auth Gate (Loading / Setup / Login / Offline Notice) -->
+    <section class="auth-gate" id="authGateSection" aria-label="Autentikasi Admin">
+      <!-- Loading Card -->
+      <div class="auth-card auth-loading-card" id="authLoadingCard">
+        <span class="section-kicker">PHONO PRINT TEGAL</span>
+        <h1 class="auth-title">Memeriksa Sesi Admin...</h1>
+        <p class="auth-desc">Mohon tunggu sebentar.</p>
+      </div>
+
+      <!-- Offline / file:// notice -->
+      <div class="auth-card" id="offlineAuthNotice" hidden>
+        <span class="section-kicker">Server Lokal Diperlukan</span>
+        <h1 class="auth-title">Jalankan Server untuk Login Admin</h1>
+        <p class="auth-desc">
+          Keamanan login, sesi admin, dan upload gambar ke folder server membutuhkan Node.js
+          server lokal. Jalankan perintah <code>npm start</code> di folder proyek lalu buka
+          <strong>http://127.0.0.1:4173/admin.html</strong>.
+        </p>
+        <a href="index.html" class="btn-primary-hero">Kembali ke Katalog Publik</a>
+      </div>
+
+      <!-- First-Time Admin Account Setup -->
+      <div class="auth-card" id="setupCard" hidden>
+        <span class="section-kicker">Pengaturan Awal</span>
+        <h1 class="auth-title">Buat Akun Admin Pertama</h1>
+        <p class="auth-desc">
+          Belum ada akun admin terdaftar. Buat username dan password Anda untuk mengamankan halaman
+          upload &amp; manajemen artikel PHONO PRINT TEGAL.
+        </p>
+        <div class="auth-alert" id="setupError" role="alert" hidden></div>
+        <form id="setupForm" class="admin-form">
+          <div class="form-group">
+            <label for="setupUsername" class="form-label">Username Admin</label>
+            <input
+              type="text"
+              id="setupUsername"
+              class="form-input"
+              value="admin"
+              minlength="3"
+              maxlength="32"
+              required
+              autocomplete="username"
+            />
+          </div>
+          <div class="form-group">
+            <label for="setupPassword" class="form-label">Password Baru (min. 6 karakter)</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="setupPassword"
+                class="form-input"
+                minlength="6"
+                required
+                autocomplete="new-password"
+              />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="setupPassword">Lihat</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="setupPasswordConfirm" class="form-label">Ulangi Password</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="setupPasswordConfirm"
+                class="form-input"
+                minlength="6"
+                required
+                autocomplete="new-password"
+              />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="setupPasswordConfirm">Lihat</button>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary-hero auth-submit-btn">
+            Buat Akun &amp; Masuk ke Admin
+          </button>
+        </form>
+      </div>
+
+      <!-- Login Form -->
+      <div class="auth-card" id="loginCard" hidden>
+        <span class="section-kicker">Area Terbatas</span>
+        <h1 class="auth-title">Login Admin PHONO PRINT TEGAL</h1>
+        <p class="auth-desc">
+          Masuk untuk mengunggah foto produksi, menulis artikel dokumentasi, serta mengatur status tayang.
+        </p>
+        <div class="auth-alert" id="loginError" role="alert" hidden></div>
+        <form id="loginForm" class="admin-form">
+          <div class="form-group">
+            <label for="loginUsername" class="form-label">Username</label>
+            <input
+              type="text"
+              id="loginUsername"
+              class="form-input"
+              placeholder="Masukkan username admin"
+              required
+              autocomplete="username"
+            />
+          </div>
+          <div class="form-group">
+            <label for="loginPassword" class="form-label">Password</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="loginPassword"
+                class="form-input"
+                placeholder="Masukkan password"
+                required
+                autocomplete="current-password"
+              />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="loginPassword">Lihat</button>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary-hero auth-submit-btn">
+            Masuk ke Dashboard Admin
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Authenticated CMS Workspace -->
+    <div id="adminWorkspaceWrap" hidden>
+      <div class="admin-intro">
+        <div>
+          <span class="section-kicker">CMS Dokumentasi Fleksibel</span>
+          <h1 class="admin-page-title">Upload &amp; Kelola Artikel Produksi</h1>
+          <p class="admin-page-sub">
+            Tambahkan dokumentasi foto hasil cetak, studi kasus UMKM, promo undangan, atau profil
+            kegiatan kapan saja. Perubahan langsung tampil di bagian <strong>#dokumentasi</strong> website.
+          </p>
+        </div>
+        <div class="admin-stats-box">
+          <div class="stat-item">
+            <strong id="statTotal">0</strong>
+            <span>Total Artikel</span>
+          </div>
+          <div class="stat-item">
+            <strong id="statPublished">0</strong>
+            <span>Tayang</span>
+          </div>
+          <div class="stat-item">
+            <strong id="statDraft">0</strong>
+            <span>Draft</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-workspace">
+        <!-- Left: Flexible Upload & Editor Form -->
+        <section class="admin-panel" aria-labelledby="editorHeading">
+          <div class="admin-panel-head">
+            <h2 id="editorHeading">Upload Artikel Baru</h2>
+            <button type="button" class="btn-text-reset" id="resetFormBtn" hidden>
+              + Buat Artikel Baru
+            </button>
+          </div>
+
+          <form id="articleForm" class="admin-form">
+            <input type="hidden" id="editingId" value="" />
+
+            <div class="form-group">
+              <label class="form-label">Foto Dokumentasi / Sampul Artikel *</label>
+              <div class="upload-dropzone" id="uploadDropzone">
+                <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp" hidden />
+                <div class="upload-preview-wrap" id="uploadPreviewWrap" hidden>
+                  <img id="uploadPreviewImg" src="" alt="Preview foto artikel" />
+                  <button type="button" class="btn-change-photo" id="changePhotoBtn">Ganti Foto</button>
+                </div>
+                <div class="upload-placeholder" id="uploadPlaceholder">
+                  <span class="upload-icon" aria-hidden="true">📷</span>
+                  <strong>Klik atau seret foto ke sini</strong>
+                  <span>JPG, PNG, atau WebP (maks. 8 MB)</span>
+                  <button type="button" class="btn-pick-file" id="pickFileBtn">Pilih File Foto</button>
+                </div>
+              </div>
+
+              <div class="image-url-row">
+                <input
+                  type="text"
+                  id="imageUrlInput"
+                  class="form-input"
+                  placeholder="Atau tempel URL / path foto (misal: assets/docs/studio-toko.jpg)"
+                  value="assets/docs/studio-toko.jpg"
+                />
+              </div>
+              <div class="photo-library-wrap">
+                <span class="field-help">Atau pilih cepat dari galeri studio &amp; upload sebelumnya:</span>
+                <div class="photo-library-grid" id="photoLibraryGrid"></div>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="categoryPreset" class="form-label">Kategori *</label>
+                <select id="categoryPreset" class="form-input">
+                  <option value="Undangan Cetak Eksklusif">Undangan Cetak Eksklusif</option>
+                  <option value="Kemasan Produk (Packaging)">Kemasan Produk (Packaging)</option>
+                  <option value="Media Promosi">Media Promosi</option>
+                  <option value="Event & Organisasi">Event &amp; Organisasi</option>
+                  <option value="Paket Souvenir">Paket Souvenir</option>
+                  <option value="Undangan Digital">Undangan Digital</option>
+                  <option value="Profil Gerai & Studio">Profil Gerai &amp; Studio</option>
+                  <option value="__custom__">+ Tulis Kategori Sendiri...</option>
+                </select>
+                <input
+                  type="text"
+                  id="customCategoryInput"
+                  class="form-input mt-8"
+                  placeholder="Ketik nama kategori baru..."
+                  hidden
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="readTimeInput" class="form-label">Label Jenis Konten</label>
+                <select id="readTimeInput" class="form-input">
+                  <option value="Studi Produksi">Studi Produksi</option>
+                  <option value="Artikel Studio">Artikel Studio</option>
+                  <option value="Tips & Panduan">Tips &amp; Panduan</option>
+                  <option value="Portofolio UMKM">Portofolio UMKM</option>
+                  <option value="Info Promo">Info Promo</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="titleInput" class="form-label">Judul Artikel *</label>
+              <input
+                type="text"
+                id="titleInput"
+                class="form-input"
+                placeholder="Contoh: Cetak Dus Kemasan Kue Custom untuk UMKM Tegal"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="descInput" class="form-label">Ringkasan Singkat (Tampil di Kartu) *</label>
+              <textarea
+                id="descInput"
+                class="form-textarea form-textarea-sm"
+                rows="2"
+                placeholder="Ringkasan 1–2 kalimat yang menarik perhatian pengunjung..."
+                required
+              ></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="specsInput" class="form-label">Spesifikasi / Tag (pisahkan dengan koma)</label>
+              <input
+                type="text"
+                id="specsInput"
+                class="form-input"
+                placeholder="Art Carton 310gr, Laminasi Doff, Custom Ukuran"
+              />
+              <div class="quick-chip-bar" id="quickSpecChips">
+                <button type="button" class="quick-chip" data-spec="Art Paper / Art Carton">+ Art Paper / Carton</button>
+                <button type="button" class="quick-chip" data-spec="Cetak Full Color">+ Full Color</button>
+                <button type="button" class="quick-chip" data-spec="Selesai 1–2 Hari">+ Selesai 1–2 Hari</button>
+                <button type="button" class="quick-chip" data-spec="Custom Desain & Ukuran">+ Custom Desain</button>
+                <button type="button" class="quick-chip" data-spec="Khusus UMKM">+ Khusus UMKM</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="label-with-helper">
+                <label for="articleInput" class="form-label">Isi Artikel Lengkap *</label>
+                <button type="button" class="btn-inline-helper" id="insertParagraphTemplateBtn">
+                  + Sisipkan Kerangka Artikel
+                </button>
+              </div>
+              <textarea
+                id="articleInput"
+                class="form-textarea"
+                rows="7"
+                placeholder="Tulis cerita produksi, bahan yang dipakai, keunggulan, hingga ajakan konsultasi. Pisahkan antar paragraf dengan tombol Enter 2 kali."
+                required
+              ></textarea>
+              <span class="field-help" id="paragraphCounter">0 paragraf terdeteksi</span>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="ctaLabelInput" class="form-label">Teks Tombol CTA</label>
+                <input
+                  type="text"
+                  id="ctaLabelInput"
+                  class="form-input"
+                  placeholder="Contoh: Tanya Harga via WA"
+                  value="Konsultasi Produk Ini"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="hrefInput" class="form-label">Link Tujuan (Opsional)</label>
+                <input
+                  type="text"
+                  id="hrefInput"
+                  class="form-input"
+                  placeholder="Kosongkan untuk auto-link WhatsApp"
+                />
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="statusSelect" class="form-label">Status</label>
+                <select id="statusSelect" class="form-input">
+                  <option value="published">Tayang di Website</option>
+                  <option value="draft">Simpan sebagai Draft</option>
+                </select>
+              </div>
+
+              <div class="form-group" id="positionGroup">
+                <label for="positionSelect" class="form-label">Urutan Masuk</label>
+                <select id="positionSelect" class="form-input">
+                  <option value="top">Paling Atas (Terbaru)</option>
+                  <option value="bottom">Bagian Bawah</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Ukuran Kartu</label>
+                <label class="checkbox-card">
+                  <input type="checkbox" id="isWideInput" />
+                  <span>Kartu Lebar Unggulan</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary-hero" id="submitArticleBtn">
+                Simpan &amp; Publikasikan Artikel
+              </button>
+              <button type="button" class="btn-secondary-hero" id="previewDraftBtn">
+                Preview Kartu
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Right: Manage Existing Articles -->
+        <section class="admin-panel" aria-labelledby="listHeading">
+          <div class="admin-panel-head">
+            <h2 id="listHeading">Daftar Artikel Tersimpan</h2>
+            <span class="catalog-counter" id="listResultCount">0 artikel</span>
+          </div>
+
+          <div class="admin-list-filters admin-list-filters-3">
+            <input
+              type="search"
+              id="adminSearchInput"
+              class="form-input"
+              placeholder="Cari judul atau kategori..."
+            />
+            <select id="adminCategoryFilter" class="form-input">
+              <option value="all">Semua Kategori</option>
+            </select>
+            <select id="adminStatusFilter" class="form-input admin-status-select">
+              <option value="all">Semua Status</option>
+              <option value="published">Tayang</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+
+          <div class="admin-articles-list" id="adminArticlesList"></div>
+
+          <!-- Sound & Music Settings Panel -->
+          <div class="admin-sound-box">
+            <div class="admin-panel-head admin-sound-head">
+              <h3>Pengaturan Musik &amp; Sound Website</h3>
+              <button type="button" class="btn-text-reset" id="soundPreviewBtn">
+                ▶ Uji / Putar Suara
+              </button>
+            </div>
+            <form id="soundAdminForm" class="admin-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="soundModeSelect" class="form-label">Melodi Latar Default</label>
+                  <select id="soundModeSelect" class="form-input">
+                    <option value="classic">Romantis Klasik (Built-in)</option>
+                    <option value="jawa">Jawa Syahdu (Built-in)</option>
+                    <option value="calm">Akustik Tenang (Built-in)</option>
+                    <option value="custom">Lagu Custom Studio (MP3/Audio)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="soundVolumeInput" class="form-label">Volume Default (<span id="soundVolumeLabel">45%</span>)</label>
+                  <input type="range" id="soundVolumeInput" min="5" max="100" value="45" class="sound-admin-range" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="soundCustomUrlInput" class="form-label">URL / Path Audio Custom (Opsional)</label>
+                  <input type="text" id="soundCustomUrlInput" class="form-input" placeholder="assets/audio/lagu.mp3" />
+                </div>
+                <div class="form-group">
+                  <label for="soundAudioFileInput" class="form-label">Upload File Audio (MP3/WAV/OGG)</label>
+                  <input type="file" id="soundAudioFileInput" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/mp4" class="form-input" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <label class="checkbox-card">
+                  <input type="checkbox" id="soundSfxInput" checked />
+                  <span>Aktifkan Efek Suara Tombol</span>
+                </label>
+                <button type="submit" class="btn-primary-hero" id="saveSoundBtn">
+                  Simpan Pengaturan Sound
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Live Preview Modal -->
+  <div class="modal-backdrop" id="adminPreviewModal" role="dialog" aria-modal="true" aria-labelledby="prevTitle" hidden>
+    <div class="modal-panel doc-modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-category-badge" id="prevCategory"></span>
+          <h3 id="prevTitle" class="modal-title"></h3>
+        </div>
+        <button type="button" class="btn-icon-circle" id="prevCloseBtn" aria-label="Tutup preview">✕</button>
+      </div>
+      <div class="doc-modal-body">
+        <div class="doc-modal-media">
+          <img id="prevImage" src="" alt="" />
+        </div>
+        <div class="doc-modal-article-wrap">
+          <div class="doc-specs-row" id="prevSpecs"></div>
+          <div class="doc-article-paragraphs" id="prevParagraphs"></div>
+          <div class="doc-modal-actions">
+            <span class="btn-modal-wa" id="prevCtaLabel"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Password / Username Modal -->
+  <div class="modal-backdrop" id="changePassModal" role="dialog" aria-modal="true" aria-labelledby="changePassHeading" hidden>
+    <div class="modal-panel auth-modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-category-badge">Keamanan Akun</span>
+          <h3 id="changePassHeading" class="modal-title">Ubah Username / Password Admin</h3>
+        </div>
+        <button type="button" class="btn-icon-circle" id="changePassCloseBtn" aria-label="Tutup pengaturan akun">✕</button>
+      </div>
+      <div class="auth-modal-body">
+        <div class="auth-alert" id="changePassError" role="alert" hidden></div>
+        <form id="changePassForm" class="admin-form">
+          <div class="form-group">
+            <label for="currentPasswordInput" class="form-label">Password Saat Ini *</label>
+            <div class="password-field">
+              <input type="password" id="currentPasswordInput" class="form-input" required autocomplete="current-password" />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="currentPasswordInput">Lihat</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="newUsernameInput" class="form-label">Username Admin</label>
+            <input type="text" id="newUsernameInput" class="form-input" minlength="3" maxlength="32" required />
+          </div>
+          <div class="form-group">
+            <label for="newPasswordInput" class="form-label">Password Baru (min. 6 karakter) *</label>
+            <div class="password-field">
+              <input type="password" id="newPasswordInput" class="form-input" minlength="6" required autocomplete="new-password" />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="newPasswordInput">Lihat</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="confirmNewPasswordInput" class="form-label">Ulangi Password Baru *</label>
+            <div class="password-field">
+              <input type="password" id="confirmNewPasswordInput" class="form-input" minlength="6" required autocomplete="new-password" />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="confirmNewPasswordInput">Lihat</button>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary-hero auth-submit-btn">Simpan Kredensial Baru</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data/themes.js"></script>
+  <script src="sound.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

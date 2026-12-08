@@ -1,0 +1,10 @@
+{
+  "name": "phono-print-tegal-katalog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Redesigned digital wedding invitation catalog for PHONO PRINT TEGAL (smstory.id reseller)",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/verify.js"
+  }
+}
