@@ -35,8 +35,8 @@ Redesign komprehensif untuk storefront **PHONO PRINT TEGAL** (`smstory.id/katalo
 
 > **Keamanan Admin**: Pada kunjungan pertama ke `/admin.html`, buat username & password admin Anda (disimpan ter-hash dengan `scrypt` + salt acak di `data/admin-auth.json`, yang diabaikan oleh `.gitignore`). Seluruh perubahan artikel, pengaturan sound, & upload foto/audio dilindungi cookie sesi `HttpOnly`, rate limit login, dan endpoint `/api/auth/logout`.
 
-## Deploy ke GitHub Pages
+## Deploy ke Vercel & GitHub Pages
 
-1. Repository sudah dilengkapi `.github/workflows/pages.yml` serta fallback otomatis ke `data/articles.json` dan `data/sound-settings.json` agar artikel, foto dokumentasi, dan musik custom tetap berjalan di hosting statis GitHub Pages.
-2. Buka repository GitHub Anda → **Settings → Pages** → pada **Source** pilih **GitHub Actions** (atau **Deploy from a branch: `main` / `/ (root)`**).
-3. Setiap kali ada perubahan baru (termasuk artikel/musik yang baru diunggah melalui Admin lokal), cukup `git add`, `git commit`, dan `git push origin main` untuk memperbarui website live.
+1. **Vercel (`phonoprinttegal.vercel.app`)**: Repository sudah menyertakan [vercel.json](vercel.json) dengan `"framework": null`, `"buildCommand": "node scripts/build-static.js"`, dan `"outputDirectory": "_site"` sehingga Vercel menyajikan website statis dari Edge CDN tanpa menjalankan `server.js` sebagai serverless function (mencegah error `500 FUNCTION_INVOCATION_FAILED`).
+2. **GitHub Pages**: Repository sudah dilengkapi `.github/workflows/pages.yml` serta fallback otomatis ke `data/articles.json` dan `data/sound-settings.json` agar artikel, foto dokumentasi, dan musik custom tetap berjalan di hosting statis.
+3. Setiap kali ada perubahan baru (termasuk artikel/musik yang baru diunggah melalui Admin lokal `npm start`), cukup `git add .`, `git commit -m "Update konten"`, dan `git push origin main` untuk memperbarui Vercel dan GitHub Pages secara otomatis.

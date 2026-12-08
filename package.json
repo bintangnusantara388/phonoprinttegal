@@ -5,6 +5,7 @@
   "description": "Redesigned digital wedding invitation catalog for PHONO PRINT TEGAL (smstory.id reseller)",
   "scripts": {
     "start": "node server.js",
+    "build": "node scripts/build-static.js",
     "test": "node test/verify.js"
   }
 }

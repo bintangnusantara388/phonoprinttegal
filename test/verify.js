@@ -581,10 +581,36 @@ function headersHas(headers, key, expectedSubstr) {
   return Boolean(entry && String(entry[1]).includes(expectedSubstr));
 }
 
+function testStaticBuildBundle() {
+  const os = require("os");
+  const { buildStaticSite } = require("../scripts/build-static");
+  const vercelConfig = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8"));
+  assert.strictEqual(vercelConfig.framework, null);
+  assert.strictEqual(vercelConfig.outputDirectory, "_site");
+  assert.strictEqual(vercelConfig.buildCommand, "node scripts/build-static.js");
+
+  const tempSite = fs.mkdtempSync(path.join(os.tmpdir(), "phono-site-"));
+  try {
+    buildStaticSite(tempSite);
+    assert(fs.existsSync(path.join(tempSite, "index.html")), "Bundle missing index.html");
+    assert(fs.existsSync(path.join(tempSite, "app.js")), "Bundle missing app.js");
+    assert(fs.existsSync(path.join(tempSite, "sound.js")), "Bundle missing sound.js");
+    assert(fs.existsSync(path.join(tempSite, "data", "articles.json")), "Bundle missing articles.json");
+    assert(fs.existsSync(path.join(tempSite, "data", "themes.js")), "Bundle missing themes.js");
+    assert(fs.existsSync(path.join(tempSite, "assets", "docs", "studio-toko.jpg")), "Bundle missing studio-toko.jpg");
+    assert(!fs.existsSync(path.join(tempSite, "data", "admin-auth.json")), "Bundle must NEVER include admin-auth.json");
+    assert(!fs.existsSync(path.join(tempSite, "server.js")), "Bundle must not include server.js");
+    console.log("✓ Vercel static bundle & security exclusion test passed");
+  } finally {
+    fs.rmSync(tempSite, { recursive: true, force: true });
+  }
+}
+
 (async function main() {
   testCatalogIntegrity();
   testHtmlDomBindings();
   testAppRuntimeInVm();
   await testHttpServer();
+  testStaticBuildBundle();
   console.log("ALL VERIFICATION CHECKS PASSED");
 })();
