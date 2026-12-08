@@ -735,7 +735,13 @@
     if (!el.docModal || !docItem) return;
 
     state.docModalIndex = docIndex;
-    el.docModalCategory.textContent = docItem.category + (docItem.readTime ? " • " + docItem.readTime : "");
+    el.docModalCategory.textContent =
+      docItem.category +
+      (docItem.readTime ? " • " + docItem.readTime : "") +
+      " • Artikel " +
+      (docIndex + 1) +
+      " dari " +
+      gallery.length;
     el.docModalTitle.textContent = docItem.title;
     el.docModalImage.src = docItem.imageUrl;
     el.docModalImage.alt = docItem.title;
@@ -881,9 +887,35 @@
     const gallery = getFilteredDocsArticles();
     el.docsGalleryGrid.innerHTML = "";
 
+    const standardIndices = [];
+    gallery.forEach(function (docItem, idx) {
+      if (!docItem.isWide && gallery.length > 1) {
+        standardIndices.push(idx);
+      }
+    });
+
+    const stdCount = standardIndices.length;
+    const rem3 = stdCount % 3;
+    const span3Set = new Set();
+    const spanFullSet = new Set();
+
+    if (rem3 === 2 && stdCount >= 2) {
+      span3Set.add(standardIndices[stdCount - 1]);
+      span3Set.add(standardIndices[stdCount - 2]);
+    } else if (rem3 === 1 && stdCount >= 1) {
+      spanFullSet.add(standardIndices[stdCount - 1]);
+    }
+
     gallery.forEach(function (docItem, docIdx) {
+      const isHorizontalSpotlight =
+        Boolean(docItem.isWide) || gallery.length === 1 || spanFullSet.has(docIdx);
+      const isSpan3 = !isHorizontalSpotlight && span3Set.has(docIdx);
+
       const card = document.createElement("article");
-      card.className = "doc-card" + (docItem.isWide ? " is-wide" : "");
+      card.className =
+        "doc-card" +
+        (isHorizontalSpotlight ? " is-wide" : "") +
+        (isSpan3 ? " is-span-3" : "");
 
       const photoBtn = document.createElement("button");
       photoBtn.type = "button";
@@ -904,7 +936,7 @@
 
       const zoomPill = document.createElement("span");
       zoomPill.className = "doc-zoom-pill";
-      zoomPill.textContent = "Baca Artikel";
+      zoomPill.textContent = isHorizontalSpotlight ? "Sorotan Utama" : "Perbesar Foto";
 
       photoBtn.appendChild(img);
       photoBtn.appendChild(badge);
@@ -914,17 +946,28 @@
       body.className = "doc-body";
 
       const textWrap = document.createElement("div");
+      textWrap.className = "doc-text-wrap";
+
+      const paraCount = Array.isArray(docItem.article) ? docItem.article.length : 1;
+      const eyebrow = document.createElement("span");
+      eyebrow.className = "doc-eyebrow";
+      eyebrow.textContent =
+        (docItem.readTime || "Studi Produksi") + " • " + paraCount + " Paragraf";
+
       const h4 = document.createElement("h4");
       h4.textContent = docItem.title;
+
       const p = document.createElement("p");
       p.textContent = docItem.desc;
+
+      textWrap.appendChild(eyebrow);
       textWrap.appendChild(h4);
       textWrap.appendChild(p);
 
       if (docItem.specs && docItem.specs.length) {
         const specsRow = document.createElement("div");
         specsRow.className = "doc-specs-row";
-        docItem.specs.forEach(function (spec) {
+        docItem.specs.slice(0, 3).forEach(function (spec) {
           const chip = document.createElement("span");
           chip.className = "printing-chip";
           chip.textContent = spec;
@@ -939,7 +982,7 @@
       const readBtn = document.createElement("button");
       readBtn.type = "button";
       readBtn.className = "btn-doc-article";
-      readBtn.textContent = "Baca Artikel";
+      readBtn.textContent = "Baca Artikel →";
       readBtn.addEventListener("click", function () {
         openDocModal(docIdx);
       });

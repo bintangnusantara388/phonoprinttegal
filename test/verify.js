@@ -273,17 +273,26 @@ function testAppRuntimeInVm() {
   assert.strictEqual(elementsById.get("printingGrid").children.length, 4, "Should render 4 printing cards");
   assert.strictEqual(elementsById.get("docsGalleryGrid").children.length, 5, "Should render 5 documentation gallery cards");
 
-  // Open documentation production article modal, filter pills & navigate
+  // Open documentation production article modal, filter pills & adaptive grid classes
+  const docsGrid = elementsById.get("docsGalleryGrid");
+  assert(
+    docsGrid.children[0].className.includes("is-wide") &&
+      docsGrid.children[4].className.includes("is-wide"),
+    "Adaptive layout should avoid orphan slots in final row"
+  );
+
   const docsPills = elementsById.get("docsFilterPills");
   assert(docsPills.children.length >= 4, "Should render documentation category filter pills");
   docsPills.children[1].dispatch("click");
   assert(
-    elementsById.get("docsGalleryGrid").children.length >= 1 &&
-      elementsById.get("docsGalleryGrid").children.length < 5,
+    docsGrid.children.length >= 1 && docsGrid.children.length < 5,
     "Category pill should filter documentation cards"
   );
+  if (docsGrid.children.length === 1) {
+    assert(docsGrid.children[0].className.includes("is-wide"), "Single filtered doc card should render wide");
+  }
   docsPills.children[0].dispatch("click");
-  assert.strictEqual(elementsById.get("docsGalleryGrid").children.length, 5);
+  assert.strictEqual(docsGrid.children.length, 5);
 
   const firstDocCard = elementsById.get("docsGalleryGrid").children[0];
   firstDocCard.children[0].dispatch("click");
