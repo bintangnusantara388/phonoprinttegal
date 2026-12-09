@@ -2,6 +2,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const core = require("./lib/cms-core");
 
 const PORT = Number(process.env.PORT) || 4173;
 const ROOT_DIR = __dirname;
@@ -13,8 +14,8 @@ const AUDIO_DIR = path.join(ROOT_DIR, "assets", "audio");
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
-const SESSION_COOKIE_NAME = "phono_admin_sid";
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const SESSION_COOKIE_NAME = core.SESSION_COOKIE_NAME;
+const SESSION_TTL_MS = core.SESSION_TTL_MS;
 const LOGIN_WINDOW_MS = 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 5;
 
@@ -35,22 +36,8 @@ const MIME_TYPES = {
   ".m4a": "audio/mp4",
 };
 
-const EXT_BY_IMAGE_MIME = {
-  "image/jpeg": ".jpg",
-  "image/jpg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
-
-const EXT_BY_AUDIO_MIME = {
-  "audio/mpeg": ".mp3",
-  "audio/mp3": ".mp3",
-  "audio/wav": ".wav",
-  "audio/x-wav": ".wav",
-  "audio/ogg": ".ogg",
-  "audio/mp4": ".m4a",
-  "audio/x-m4a": ".m4a",
-};
+const EXT_BY_IMAGE_MIME = core.EXT_BY_IMAGE_MIME;
+const EXT_BY_AUDIO_MIME = core.EXT_BY_AUDIO_MIME;
 
 function sendJson(res, statusCode, payload, extraHeaders) {
   const headers = Object.assign(
@@ -67,50 +54,12 @@ function sendJson(res, statusCode, payload, extraHeaders) {
   res.end(JSON.stringify(payload));
 }
 
-function parseCookies(cookieHeader) {
-  const map = {};
-  String(cookieHeader || "")
-    .split(";")
-    .forEach(function (pair) {
-      const idx = pair.indexOf("=");
-      if (idx === -1) return;
-      const key = pair.slice(0, idx).trim();
-      const val = pair.slice(idx + 1).trim();
-      if (key) {
-        try {
-          map[key] = decodeURIComponent(val);
-        } catch (_err) {
-          map[key] = val;
-        }
-      }
-    });
-  return map;
-}
-
-function buildSessionCookie(token, maxAgeSeconds) {
-  const parts = [
-    SESSION_COOKIE_NAME + "=" + encodeURIComponent(token || ""),
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    "Max-Age=" + String(maxAgeSeconds),
-  ];
-  return parts.join("; ");
-}
-
-function hashPassword(password, saltHex) {
-  const salt = saltHex || crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");
-  return { salt: salt, hash: hash };
-}
-
-function verifyPassword(password, authRecord) {
-  if (!authRecord || !authRecord.salt || !authRecord.hash) return false;
-  const candidate = crypto.scryptSync(String(password), authRecord.salt, 64);
-  const expected = Buffer.from(authRecord.hash, "hex");
-  if (candidate.length !== expected.length) return false;
-  return crypto.timingSafeEqual(candidate, expected);
-}
+const parseCookies = core.parseCookies;
+const buildSessionCookie = core.buildSessionCookie;
+const hashPassword = core.hashPassword;
+const verifyPassword = core.verifyPassword;
+const sanitizeSlug = core.sanitizeSlug;
+const normalizeArticle = core.normalizeArticle;
 
 function createAuthStore(authFilePath) {
   const sessions = new Map();
@@ -227,13 +176,7 @@ function readArticles(articlesFilePath) {
   }
 }
 
-const DEFAULT_SOUND_SETTINGS = {
-  mode: "classic",
-  customAudioUrl: "",
-  customAudioTitle: "",
-  volume: 0.45,
-  sfxEnabled: true,
-};
+const DEFAULT_SOUND_SETTINGS = core.DEFAULT_SOUND_SETTINGS;
 
 function readSoundSettings(soundFilePath) {
   try {
@@ -247,18 +190,7 @@ function readSoundSettings(soundFilePath) {
 }
 
 function writeSoundSettings(soundFilePath, input) {
-  const allowedModes = ["classic", "jawa", "calm", "custom"];
-  const mode = allowedModes.indexOf(input.mode) !== -1 ? input.mode : "classic";
-  const volumeNum = Number(input.volume);
-  const volume = Number.isFinite(volumeNum) ? Math.min(1, Math.max(0.05, volumeNum)) : 0.45;
-  const settings = {
-    mode: mode,
-    customAudioUrl: String(input.customAudioUrl || "").trim(),
-    customAudioTitle: String(input.customAudioTitle || "").trim(),
-    volume: volume,
-    sfxEnabled: input.sfxEnabled !== false,
-    updatedAt: new Date().toISOString(),
-  };
+  const settings = core.normalizeSoundSettings(input);
   fs.mkdirSync(path.dirname(soundFilePath), { recursive: true });
   fs.writeFileSync(soundFilePath, JSON.stringify(settings, null, 2) + "\n", "utf8");
   return settings;
@@ -292,75 +224,10 @@ function readBody(req, maxBytes) {
       chunks.push(chunk);
     });
     req.on("end", function () {
-      resolve(Buffer.concat(chunks).toString("utf8"));
+      return resolve(Buffer.concat(chunks).toString("utf8"));
     });
     req.on("error", reject);
   });
-}
-
-function sanitizeSlug(input, fallback) {
-  const base = String(input || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
-  return base || fallback;
-}
-
-function normalizeArticle(input, existingId) {
-  const title = String(input.title || "").trim();
-  const category = String(input.category || "Dokumentasi Produksi").trim();
-  const desc = String(input.desc || "").trim();
-  if (!title || !desc) {
-    throw Object.assign(new Error("Judul dan ringkasan wajib diisi."), { statusCode: 400 });
-  }
-
-  const rawParagraphs = Array.isArray(input.article)
-    ? input.article
-    : String(input.article || "").split(/\n\s*\n/);
-  const article = rawParagraphs
-    .map(function (p) {
-      return String(p || "").trim();
-    })
-    .filter(Boolean);
-
-  if (article.length === 0) {
-    article.push(desc);
-  }
-
-  const rawSpecs = Array.isArray(input.specs)
-    ? input.specs
-    : String(input.specs || "").split(",");
-  const specs = rawSpecs
-    .map(function (s) {
-      return String(s || "").trim();
-    })
-    .filter(Boolean);
-
-  const id = existingId || sanitizeSlug(input.id || title, "artikel-" + Date.now());
-  const ctaLabel = String(input.ctaLabel || "Konsultasi Produk Ini").trim();
-  const defaultWaText =
-    "Halo *PHONO PRINT TEGAL*, saya tertarik dengan layanan: " + title + ".";
-  const href = String(
-    input.href ||
-      "https://wa.me/6285117010026?text=" + encodeURIComponent(defaultWaText)
-  ).trim();
-
-  return {
-    id: id,
-    status: input.status === "draft" ? "draft" : "published",
-    category: category,
-    readTime: String(input.readTime || "Studi Produksi").trim(),
-    title: title,
-    desc: desc,
-    specs: specs,
-    article: article,
-    imageUrl: String(input.imageUrl || "assets/docs/studio-toko.jpg").trim(),
-    isWide: Boolean(input.isWide),
-    ctaLabel: ctaLabel,
-    href: href,
-    updatedAt: new Date().toISOString(),
-  };
 }
 
 function createServer(options) {

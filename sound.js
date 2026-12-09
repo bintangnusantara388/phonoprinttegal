@@ -6,6 +6,7 @@ window.PHONO_SOUND = (function () {
   "use strict";
 
   const USER_PREFS_KEY = "phono_sound_user_v1";
+  const SOUND_PREVIEW_KEY = "phono_sound_preview_v1";
   const SYNC_CHANNEL = "phono_sound_sync";
 
   const MODE_LABELS = {
@@ -348,6 +349,34 @@ window.PHONO_SOUND = (function () {
       state.sfxEnabled = userPrefs.sfxEnabled !== false;
     }
     syncUi();
+
+    try {
+      const previewRaw = window.localStorage.getItem(SOUND_PREVIEW_KEY);
+      if (previewRaw) {
+        const preview = JSON.parse(previewRaw);
+        if (
+          preview &&
+          preview.settings &&
+          Number(preview.ts) &&
+          Date.now() - Number(preview.ts) < 120000
+        ) {
+          const previewSettings = Object.assign({}, preview.settings);
+          if (
+            preview.githubRawBase &&
+            previewSettings.customAudioUrl &&
+            !/^https?:|^data:/i.test(previewSettings.customAudioUrl)
+          ) {
+            previewSettings.customAudioUrl =
+              String(preview.githubRawBase) +
+              previewSettings.customAudioUrl.replace(/^\/+/, "");
+          }
+          applyRemoteSettings(previewSettings, true);
+          return;
+        }
+      }
+    } catch (_err) {
+      // Ignore sound preview cache errors
+    }
 
     if (
       typeof fetch === "function" &&

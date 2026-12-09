@@ -35,8 +35,12 @@ Redesign komprehensif untuk storefront **PHONO PRINT TEGAL** (`smstory.id/katalo
 
 > **Keamanan Admin**: Pada kunjungan pertama ke `/admin.html`, buat username & password admin Anda (disimpan ter-hash dengan `scrypt` + salt acak di `data/admin-auth.json`, yang diabaikan oleh `.gitignore`). Seluruh perubahan artikel, pengaturan sound, & upload foto/audio dilindungi cookie sesi `HttpOnly`, rate limit login, dan endpoint `/api/auth/logout`.
 
-## Deploy ke Vercel & GitHub Pages
+## Deploy ke Vercel & Admin Online
 
-1. **Vercel (`phonoprinttegal.vercel.app`)**: Repository sudah menyertakan [vercel.json](vercel.json) dengan `"framework": null`, `"buildCommand": "node scripts/build-static.js"`, dan `"outputDirectory": "_site"` sehingga Vercel menyajikan website statis dari Edge CDN tanpa menjalankan `server.js` sebagai serverless function (mencegah error `500 FUNCTION_INVOCATION_FAILED`).
-2. **GitHub Pages**: Repository sudah dilengkapi `.github/workflows/pages.yml` serta fallback otomatis ke `data/articles.json` dan `data/sound-settings.json` agar artikel, foto dokumentasi, dan musik custom tetap berjalan di hosting statis.
-3. Setiap kali ada perubahan baru (termasuk artikel/musik yang baru diunggah melalui Admin lokal `npm start`), cukup `git add .`, `git commit -m "Update konten"`, dan `git push origin main` untuk memperbarui Vercel dan GitHub Pages secara otomatis.
+1. **Vercel (`phonoprinttegal.vercel.app`)**:
+   - Halaman publik & aset dibundel statis ke `_site` via [scripts/build-static.js](scripts/build-static.js).
+   - Route `/api/*` diarahkan via [vercel.json](vercel.json) ke Serverless Function tunggal [api/index.js](api/index.js) (menggunakan [lib/cloud-api.js](lib/cloud-api.js)).
+2. **Admin Online (`/admin.html`)**:
+   - **Cara Termudah (Langsung Aktif via Token GitHub)**: Buka `https://phonoprinttegal.vercel.app/admin.html`, masuk menggunakan Personal Access Token GitHub dengan izin **Contents: Read and write** pada repo `bintangnusantara388/phonoprinttegal`. Setiap upload foto/audio atau perubahan artikel langsung ter-commit ke GitHub dan memicu auto-deploy ke Vercel.
+   - **Opsional Login Username & Password di Vercel**: Tambahkan Environment Variables `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `GITHUB_TOKEN`, dan `SESSION_SECRET` di Project Settings Vercel agar admin bisa login cukup dengan username & password.
+3. **GitHub Pages**: Tetap mendukung fallback statis ke `data/articles.json`, `data/sound-settings.json`, serta Admin Online via GitHub Sync.

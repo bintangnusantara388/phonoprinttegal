@@ -622,6 +622,16 @@ function testStaticBuildBundle() {
   assert.strictEqual(vercelConfig.framework, null);
   assert.strictEqual(vercelConfig.outputDirectory, "_site");
   assert.strictEqual(vercelConfig.buildCommand, "node scripts/build-static.js");
+  assert(
+    Array.isArray(vercelConfig.rewrites) &&
+      vercelConfig.rewrites.some(
+        (r) => r.source === "/api/:path*" && r.destination === "/api/index?route=:path*"
+      ),
+    "vercel.json should rewrite /api/:path* to /api/index?route=:path*"
+  );
+
+  const apiEntry = require("../api/index");
+  assert.strictEqual(typeof apiEntry, "function", "api/index.js should export a serverless handler function");
 
   const tempSite = fs.mkdtempSync(path.join(os.tmpdir(), "phono-site-"));
   try {
@@ -629,16 +639,176 @@ function testStaticBuildBundle() {
     assert(fs.existsSync(path.join(tempSite, "index.html")), "Bundle missing index.html");
     assert(fs.existsSync(path.join(tempSite, "app.js")), "Bundle missing app.js");
     assert(fs.existsSync(path.join(tempSite, "sound.js")), "Bundle missing sound.js");
+    assert(fs.existsSync(path.join(tempSite, "admin.html")), "Bundle missing admin.html");
+    assert(fs.existsSync(path.join(tempSite, "admin.js")), "Bundle missing admin.js");
     assert(fs.existsSync(path.join(tempSite, "data", "articles.json")), "Bundle missing articles.json");
     assert(fs.existsSync(path.join(tempSite, "data", "sound-settings.json")), "Bundle missing sound-settings.json");
     assert(fs.existsSync(path.join(tempSite, "data", "themes.js")), "Bundle missing themes.js");
     assert(fs.existsSync(path.join(tempSite, "assets", "docs", "studio-toko.jpg")), "Bundle missing studio-toko.jpg");
     assert(!fs.existsSync(path.join(tempSite, "data", "admin-auth.json")), "Bundle must NEVER include admin-auth.json");
     assert(!fs.existsSync(path.join(tempSite, "server.js")), "Bundle must not include server.js");
+    assert(!fs.existsSync(path.join(tempSite, "api")), "Bundle must not copy api/ as static files");
+    assert(!fs.existsSync(path.join(tempSite, "lib")), "Bundle must not copy lib/ as static files");
     console.log("✓ Vercel static bundle & security exclusion test passed");
   } finally {
     fs.rmSync(tempSite, { recursive: true, force: true });
   }
+}
+
+async function testCloudApiHandler() {
+  const { createCloudApiHandler } = require("../lib/cloud-api");
+
+  function invoke(handler, reqUrl, method, bodyObj, cookieHeader) {
+    return new Promise((resolve) => {
+      const headers = { host: "phonoprinttegal.vercel.app", "x-forwarded-proto": "https" };
+      if (cookieHeader) headers.cookie = cookieHeader;
+      let statusCode = 0;
+      let respHeaders = {};
+      const chunks = [];
+      const req = {
+        url: reqUrl,
+        method: method,
+        headers: headers,
+        body: bodyObj,
+      };
+      const res = {
+        writeHead: (code, h) => {
+          statusCode = code;
+          respHeaders = h || {};
+        },
+        end: (buf) => {
+          if (buf) chunks.push(Buffer.isBuffer(buf) ? buf : Buffer.from(String(buf)));
+          resolve({
+            statusCode: statusCode,
+            headers: respHeaders,
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+        },
+      };
+      handler(req, res);
+    });
+  }
+
+  // 1) Default unconfigured Vercel deployment (zero env vars -> no 500, clean GitHub mode signal)
+  const unconfigured = createCloudApiHandler({ env: {} });
+  const statusUnconf = await invoke(unconfigured, "/api/index?route=auth/status", "GET");
+  assert.strictEqual(statusUnconf.statusCode, 200);
+  const unconfData = JSON.parse(statusUnconf.body);
+  assert.strictEqual(unconfData.runtime, "vercel");
+  assert.strictEqual(unconfData.cloudAuthConfigured, false);
+  assert.strictEqual(unconfData.authenticated, false);
+
+  const pubArticles = await invoke(unconfigured, "/api/index?route=articles", "GET");
+  assert.strictEqual(pubArticles.statusCode, 200);
+  assert(JSON.parse(pubArticles.body).articles.length >= 5);
+
+  const blockedMut = await invoke(unconfigured, "/api/index?route=articles", "POST", {
+    title: "Blocked",
+    desc: "No auth",
+  });
+  assert.strictEqual(blockedMut.statusCode, 401);
+
+  // 2) Configured Vercel Cloud API with mocked GitHub Contents API
+  const ghFiles = {
+    "data/articles.json": {
+      sha: "sha-init-articles",
+      text: fs.readFileSync(path.join(ROOT, "data", "articles.json"), "utf8"),
+    },
+    "data/sound-settings.json": {
+      sha: "sha-init-sound",
+      text: fs.readFileSync(path.join(ROOT, "data", "sound-settings.json"), "utf8"),
+    },
+  };
+  let commitSeq = 1;
+  async function mockGhFetch(url, init) {
+    const reqMethod = (init && init.method) || "GET";
+    const match = /\/contents\/([^?]+)/.exec(String(url));
+    if (!match) {
+      return { ok: true, status: 200, json: async () => ({ permissions: { push: true } }) };
+    }
+    const repoPath = decodeURIComponent(match[1]);
+    if (reqMethod === "GET") {
+      const item = ghFiles[repoPath];
+      if (!item) return { ok: false, status: 404, json: async () => ({ message: "Not Found" }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sha: item.sha,
+          content: Buffer.from(item.text, "utf8").toString("base64"),
+        }),
+      };
+    }
+    if (reqMethod === "PUT") {
+      const payload = JSON.parse(init.body);
+      commitSeq += 1;
+      const newSha = "sha-" + commitSeq;
+      ghFiles[repoPath] = {
+        sha: newSha,
+        text: Buffer.from(payload.content, "base64").toString("utf8"),
+      };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          content: { sha: newSha },
+          commit: { html_url: "https://github.com/bintangnusantara388/phonoprinttegal/commit/" + commitSeq },
+        }),
+      };
+    }
+    return { ok: false, status: 500, json: async () => ({}) };
+  }
+
+  const configured = createCloudApiHandler({
+    env: {
+      ADMIN_USERNAME: "owner",
+      ADMIN_PASSWORD: "CloudPassword123",
+      GITHUB_TOKEN: "ghp_mock_token",
+      SESSION_SECRET: "mock-secret-key",
+    },
+    fetchFn: mockGhFetch,
+  });
+
+  const badLogin = await invoke(configured, "/api/index?route=auth/login", "POST", {
+    username: "owner",
+    password: "wrong",
+  });
+  assert.strictEqual(badLogin.statusCode, 401);
+
+  const okLogin = await invoke(configured, "/api/index?route=auth/login", "POST", {
+    username: "owner",
+    password: "CloudPassword123",
+  });
+  assert.strictEqual(okLogin.statusCode, 200);
+  const setCookie = okLogin.headers["Set-Cookie"] || "";
+  assert(setCookie.includes("HttpOnly") && setCookie.includes("Secure"));
+  const cookiePair = setCookie.split(";")[0];
+
+  const authCheck = await invoke(configured, "/api/index?route=auth/status", "GET", undefined, cookiePair);
+  assert.strictEqual(authCheck.statusCode, 200);
+  assert.strictEqual(JSON.parse(authCheck.body).authenticated, true);
+
+  const createArt = await invoke(
+    configured,
+    "/api/index?route=articles",
+    "POST",
+    { title: "Banner Lipat Toko", desc: "Media promosi cetak", category: "Media Promosi" },
+    cookiePair
+  );
+  assert.strictEqual(createArt.statusCode, 201);
+  assert(JSON.parse(createArt.body).commitUrl.includes("github.com"));
+
+  const saveSound = await invoke(
+    configured,
+    "/api/index?route=sound-settings",
+    "PUT",
+    { mode: "jawa", volume: 0.6, sfxEnabled: true },
+    cookiePair
+  );
+  assert.strictEqual(saveSound.statusCode, 200);
+  assert.strictEqual(JSON.parse(saveSound.body).settings.mode, "jawa");
+
+  console.log("✓ Vercel Cloud API handler & GitHub mock sync tests passed");
 }
 
 (async function main() {
@@ -647,5 +817,6 @@ function testStaticBuildBundle() {
   testAppRuntimeInVm();
   await testHttpServer();
   testStaticBuildBundle();
+  await testCloudApiHandler();
   console.log("ALL VERIFICATION CHECKS PASSED");
 })();

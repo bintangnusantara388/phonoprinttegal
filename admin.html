@@ -59,14 +59,106 @@
 
       <!-- Offline / file:// notice -->
       <div class="auth-card" id="offlineAuthNotice" hidden>
-        <span class="section-kicker">Server Lokal Diperlukan</span>
-        <h1 class="auth-title">Jalankan Server untuk Login Admin</h1>
+        <span class="section-kicker">Mode Berkas Lokal</span>
+        <h1 class="auth-title">Buka Lewat Server Lokal atau Versi Online</h1>
         <p class="auth-desc">
-          Keamanan login, sesi admin, dan upload gambar ke folder server membutuhkan Node.js
-          server lokal. Jalankan perintah <code>npm start</code> di folder proyek lalu buka
-          <strong>http://127.0.0.1:4173/admin.html</strong>.
+          Halaman admin dibuka langsung melalui berkas <code>file://</code>. Untuk login lokal,
+          jalankan <code>npm start</code> lalu buka <strong>http://127.0.0.1:4173/admin.html</strong>,
+          atau buka halaman admin online resmi kami.
         </p>
-        <a href="index.html" class="btn-primary-hero">Kembali ke Katalog Publik</a>
+        <div class="auth-help-links">
+          <a href="https://phonoprinttegal.vercel.app/admin.html" class="btn-primary-hero">Buka Admin Online ↗</a>
+          <a href="index.html" class="btn-fav-header">Kembali ke Katalog Publik</a>
+        </div>
+      </div>
+
+      <!-- Cloud GitHub Sync Login (for Vercel / Static Hosting) -->
+      <div class="auth-card" id="cloudGithubCard" hidden>
+        <span class="section-kicker">Admin Online • GitHub Sync</span>
+        <h1 class="auth-title">Masuk Admin Website Online</h1>
+        <p class="auth-desc">
+          Kelola artikel produksi, unggah foto, dan atur musik langsung dari web. Setiap
+          perubahan otomatis tersimpan ke repositori GitHub dan memicu pembaruan live website.
+        </p>
+        <div class="auth-alert" id="githubLoginError" role="alert" hidden></div>
+        <form id="githubLoginForm" class="admin-form">
+          <div class="form-group">
+            <label for="githubTokenInput" class="form-label">Token Akses GitHub (PAT) *</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="githubTokenInput"
+                class="form-input"
+                placeholder="Tempel token github_pat_... atau ghp_..."
+                required
+                autocomplete="off"
+              />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="githubTokenInput">Lihat</button>
+            </div>
+          </div>
+
+          <label class="checkbox-card auth-remember-row">
+            <input type="checkbox" id="githubRememberInput" />
+            <span>Ingat sesi login di browser ini (hanya perangkat admin pribadi)</span>
+          </label>
+
+          <details class="auth-help-details">
+            <summary>Pengaturan Repositori (Default sudah sesuai)</summary>
+            <div class="auth-repo-grid">
+              <div class="form-group">
+                <label for="githubRepoInput" class="form-label">Repositori (owner/repo)</label>
+                <input
+                  type="text"
+                  id="githubRepoInput"
+                  class="form-input"
+                  value="bintangnusantara388/phonoprinttegal"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="githubBranchInput" class="form-label">Branch</label>
+                <input
+                  type="text"
+                  id="githubBranchInput"
+                  class="form-input"
+                  value="main"
+                  required
+                />
+              </div>
+            </div>
+          </details>
+
+          <button type="submit" class="btn-primary-hero auth-submit-btn" id="githubLoginSubmitBtn">
+            Masuk &amp; Hubungkan Admin Online
+          </button>
+        </form>
+
+        <details class="auth-help-details">
+          <summary>Cara mendapatkan Token GitHub (±30 detik)</summary>
+          <ol class="auth-help-steps">
+            <li>Buka pembuatan token GitHub pemilik repositori <strong>phonoprinttegal</strong>.</li>
+            <li>Pilih <strong>Only select repositories → phonoprinttegal</strong>, lalu aktifkan izin <strong>Contents: Read and write</strong> (atau Classic Token scope <code>repo</code>).</li>
+            <li>Salin token lalu tempel pada kolom di atas untuk masuk.</li>
+          </ol>
+          <div class="auth-help-links">
+            <a
+              href="https://github.com/settings/personal-access-tokens/new"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-fav-header"
+            >
+              Buat Fine-Grained Token ↗
+            </a>
+            <a
+              href="https://github.com/settings/tokens/new?description=PHONO%20PRINT%20TEGAL%20Admin&scopes=repo"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-fav-header"
+            >
+              Classic Token (repo) ↗
+            </a>
+          </div>
+        </details>
       </div>
 
       <!-- First-Time Admin Account Setup -->
@@ -192,6 +284,13 @@
             <span>Draft</span>
           </div>
         </div>
+      </div>
+
+      <div class="cloud-sync-banner" id="cloudSyncBanner" hidden>
+        <span id="cloudSyncText">Terhubung sinkronisasi cloud GitHub &amp; Vercel.</span>
+        <a id="cloudSyncCommitLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          Lihat Commit Terbaru ↗
+        </a>
       </div>
 
       <div class="admin-workspace">

@@ -7,6 +7,7 @@
   const PAGE_SIZE = 18;
   const STORAGE_KEY = "phono_print_tegal_favs_v1";
   const ARTICLES_STORAGE_KEY = "phono_admin_articles_v1";
+  const ARTICLES_PREVIEW_KEY = "phono_articles_preview_v1";
 
   const state = {
     collection: "all",
@@ -19,8 +20,28 @@
     modalTier: "reguler",
     docModalIndex: null,
     docCategory: "all",
+    githubRawBase: "",
     articles: (data.DOCUMENTATION_GALLERY || []).slice(),
   };
+
+  function attachPublicImgFallback(imgEl, url) {
+    const clean = String(url || "").trim();
+    if (imgEl.dataset) imgEl.dataset.triedRaw = "";
+    imgEl.src = clean;
+    imgEl.onerror = function () {
+      if (
+        (!imgEl.dataset || imgEl.dataset.triedRaw !== "1") &&
+        state.githubRawBase &&
+        clean &&
+        !/^https?:|^data:/i.test(clean)
+      ) {
+        if (imgEl.dataset) imgEl.dataset.triedRaw = "1";
+        imgEl.src = state.githubRawBase + clean.replace(/^\/+/, "");
+        return;
+      }
+      imgEl.onerror = null;
+    };
+  }
 
   // DOM References
   const el = {
@@ -745,7 +766,7 @@
       " dari " +
       gallery.length;
     el.docModalTitle.textContent = docItem.title;
-    el.docModalImage.src = docItem.imageUrl;
+    attachPublicImgFallback(el.docModalImage, docItem.imageUrl);
     el.docModalImage.alt = docItem.title;
 
     if (el.docModalSpecs) {
@@ -928,7 +949,7 @@
       });
 
       const img = document.createElement("img");
-      img.src = docItem.imageUrl;
+      attachPublicImgFallback(img, docItem.imageUrl);
       img.alt = docItem.title;
       img.loading = "lazy";
 
@@ -1009,6 +1030,26 @@
   }
 
   async function hydrateDynamicArticles() {
+    try {
+      const previewRaw = window.localStorage.getItem(ARTICLES_PREVIEW_KEY);
+      if (previewRaw) {
+        const preview = JSON.parse(previewRaw);
+        if (
+          preview &&
+          Array.isArray(preview.articles) &&
+          Number(preview.ts) &&
+          Date.now() - Number(preview.ts) < 120000
+        ) {
+          state.githubRawBase = String(preview.githubRawBase || "");
+          state.articles = preview.articles;
+          renderDocsGallery();
+          return;
+        }
+      }
+    } catch (_err) {
+      // Ignore invalid preview cache
+    }
+
     if (
       typeof fetch === "function" &&
       window.location &&
