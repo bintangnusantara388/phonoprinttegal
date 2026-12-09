@@ -808,6 +808,44 @@ async function testCloudApiHandler() {
   assert.strictEqual(saveSound.statusCode, 200);
   assert.strictEqual(JSON.parse(saveSound.body).settings.mode, "jawa");
 
+  // 3) Username + Password configured on Vercel without GITHUB_TOKEN yet
+  const authOnlyHandler = createCloudApiHandler({
+    env: {
+      ADMIN_USERNAME: "admin",
+      ADMIN_PASSWORD: "PassOnly123",
+      SESSION_SECRET: "auth-only-secret",
+    },
+  });
+  const statusAuthOnly = await invoke(authOnlyHandler, "/api/index?route=auth/status", "GET");
+  assert.strictEqual(JSON.parse(statusAuthOnly.body).cloudAuthConfigured, true);
+  assert.strictEqual(JSON.parse(statusAuthOnly.body).githubConfigured, false);
+
+  const loginAuthOnly = await invoke(authOnlyHandler, "/api/index?route=auth/login", "POST", {
+    username: "admin",
+    password: "PassOnly123",
+  });
+  assert.strictEqual(loginAuthOnly.statusCode, 200);
+  const authOnlyCookie = (loginAuthOnly.headers["Set-Cookie"] || "").split(";")[0];
+
+  const uploadsAuthOnly = await invoke(
+    authOnlyHandler,
+    "/api/index?route=uploads",
+    "GET",
+    undefined,
+    authOnlyCookie
+  );
+  assert.strictEqual(uploadsAuthOnly.statusCode, 200);
+
+  const missingGhSave = await invoke(
+    authOnlyHandler,
+    "/api/index?route=articles",
+    "POST",
+    { title: "Test", desc: "Desc" },
+    authOnlyCookie
+  );
+  assert.strictEqual(missingGhSave.statusCode, 503);
+  assert.strictEqual(JSON.parse(missingGhSave.body).code, "GITHUB_NOT_CONFIGURED");
+
   console.log("✓ Vercel Cloud API handler & GitHub mock sync tests passed");
 }
 

@@ -72,96 +72,7 @@
         </div>
       </div>
 
-      <!-- Cloud GitHub Sync Login (for Vercel / Static Hosting) -->
-      <div class="auth-card" id="cloudGithubCard" hidden>
-        <span class="section-kicker">Admin Online • GitHub Sync</span>
-        <h1 class="auth-title">Masuk Admin Website Online</h1>
-        <p class="auth-desc">
-          Kelola artikel produksi, unggah foto, dan atur musik langsung dari web. Setiap
-          perubahan otomatis tersimpan ke repositori GitHub dan memicu pembaruan live website.
-        </p>
-        <div class="auth-alert" id="githubLoginError" role="alert" hidden></div>
-        <form id="githubLoginForm" class="admin-form">
-          <div class="form-group">
-            <label for="githubTokenInput" class="form-label">Token Akses GitHub (PAT) *</label>
-            <div class="password-field">
-              <input
-                type="password"
-                id="githubTokenInput"
-                class="form-input"
-                placeholder="Tempel token github_pat_... atau ghp_..."
-                required
-                autocomplete="off"
-              />
-              <button type="button" class="btn-toggle-pass" data-toggle-pass="githubTokenInput">Lihat</button>
-            </div>
-          </div>
-
-          <label class="checkbox-card auth-remember-row">
-            <input type="checkbox" id="githubRememberInput" />
-            <span>Ingat sesi login di browser ini (hanya perangkat admin pribadi)</span>
-          </label>
-
-          <details class="auth-help-details">
-            <summary>Pengaturan Repositori (Default sudah sesuai)</summary>
-            <div class="auth-repo-grid">
-              <div class="form-group">
-                <label for="githubRepoInput" class="form-label">Repositori (owner/repo)</label>
-                <input
-                  type="text"
-                  id="githubRepoInput"
-                  class="form-input"
-                  value="bintangnusantara388/phonoprinttegal"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label for="githubBranchInput" class="form-label">Branch</label>
-                <input
-                  type="text"
-                  id="githubBranchInput"
-                  class="form-input"
-                  value="main"
-                  required
-                />
-              </div>
-            </div>
-          </details>
-
-          <button type="submit" class="btn-primary-hero auth-submit-btn" id="githubLoginSubmitBtn">
-            Masuk &amp; Hubungkan Admin Online
-          </button>
-        </form>
-
-        <details class="auth-help-details">
-          <summary>Cara mendapatkan Token GitHub (±30 detik)</summary>
-          <ol class="auth-help-steps">
-            <li>Buka pembuatan token GitHub pemilik repositori <strong>phonoprinttegal</strong>.</li>
-            <li>Pilih <strong>Only select repositories → phonoprinttegal</strong>, lalu aktifkan izin <strong>Contents: Read and write</strong> (atau Classic Token scope <code>repo</code>).</li>
-            <li>Salin token lalu tempel pada kolom di atas untuk masuk.</li>
-          </ol>
-          <div class="auth-help-links">
-            <a
-              href="https://github.com/settings/personal-access-tokens/new"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn-fav-header"
-            >
-              Buat Fine-Grained Token ↗
-            </a>
-            <a
-              href="https://github.com/settings/tokens/new?description=PHONO%20PRINT%20TEGAL%20Admin&scopes=repo"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn-fav-header"
-            >
-              Classic Token (repo) ↗
-            </a>
-          </div>
-        </details>
-      </div>
-
-      <!-- First-Time Admin Account Setup -->
+      <!-- First-Time Admin Account Setup (Local Server) -->
       <div class="auth-card" id="setupCard" hidden>
         <span class="section-kicker">Pengaturan Awal</span>
         <h1 class="auth-title">Buat Akun Admin Pertama</h1>
@@ -218,13 +129,21 @@
         </form>
       </div>
 
-      <!-- Login Form -->
+      <!-- Login Form (Username & Password) -->
       <div class="auth-card" id="loginCard" hidden>
         <span class="section-kicker">Area Terbatas</span>
         <h1 class="auth-title">Login Admin PHONO PRINT TEGAL</h1>
         <p class="auth-desc">
-          Masuk untuk mengunggah foto produksi, menulis artikel dokumentasi, serta mengatur status tayang.
+          Masukkan username dan password untuk mengelola artikel, foto produksi, dan musik.
         </p>
+
+        <div class="auth-notice-box" id="cloudEnvNotice" hidden>
+          <strong>Pengaturan Login Online Vercel:</strong> Tambahkan
+          <code>ADMIN_USERNAME</code> dan <code>ADMIN_PASSWORD</code> (plus
+          <code>GITHUB_TOKEN</code> untuk auto-simpan) di Vercel
+          <em>Settings → Environment Variables</em> lalu Redeploy.
+        </div>
+
         <div class="auth-alert" id="loginError" role="alert" hidden></div>
         <form id="loginForm" class="admin-form">
           <div class="form-group">
@@ -252,10 +171,64 @@
               <button type="button" class="btn-toggle-pass" data-toggle-pass="loginPassword">Lihat</button>
             </div>
           </div>
-          <button type="submit" class="btn-primary-hero auth-submit-btn">
+          <button type="submit" class="btn-primary-hero auth-submit-btn" id="loginSubmitBtn">
             Masuk ke Dashboard Admin
           </button>
         </form>
+
+        <details class="auth-help-details" id="githubAltDetails" hidden>
+          <summary>Alternatif: Masuk dengan Token GitHub</summary>
+          <p class="auth-help-note">
+            Jika belum mengatur Environment Variables di Vercel, Anda tetap bisa masuk memakai
+            Personal Access Token repositori GitHub.
+          </p>
+          <div class="auth-alert" id="githubLoginError" role="alert" hidden></div>
+          <form id="githubLoginForm" class="admin-form">
+            <div class="form-group">
+              <label for="githubTokenInput" class="form-label">Token Akses GitHub (PAT)</label>
+              <div class="password-field">
+                <input
+                  type="password"
+                  id="githubTokenInput"
+                  class="form-input"
+                  placeholder="Tempel token github_pat_... atau ghp_..."
+                  required
+                  autocomplete="off"
+                />
+                <button type="button" class="btn-toggle-pass" data-toggle-pass="githubTokenInput">Lihat</button>
+              </div>
+            </div>
+            <label class="checkbox-card auth-remember-row">
+              <input type="checkbox" id="githubRememberInput" />
+              <span>Ingat sesi token di perangkat ini</span>
+            </label>
+            <div class="auth-repo-grid">
+              <div class="form-group">
+                <label for="githubRepoInput" class="form-label">Repositori</label>
+                <input
+                  type="text"
+                  id="githubRepoInput"
+                  class="form-input"
+                  value="bintangnusantara388/phonoprinttegal"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="githubBranchInput" class="form-label">Branch</label>
+                <input
+                  type="text"
+                  id="githubBranchInput"
+                  class="form-input"
+                  value="main"
+                  required
+                />
+              </div>
+            </div>
+            <button type="submit" class="btn-fav-header auth-submit-btn" id="githubLoginSubmitBtn">
+              Masuk dengan Token GitHub
+            </button>
+          </form>
+        </details>
       </div>
     </section>
 

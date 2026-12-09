@@ -120,6 +120,28 @@
   margin-top: 4px;
 }
 
+.auth-help-details[hidden],
+.auth-notice-box[hidden] {
+  display: none;
+}
+
+.auth-notice-box {
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(156, 100, 64, 0.32);
+  background: var(--accent-bronze-soft);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.auth-help-note {
+  margin: 8px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .auth-remember-row {
   margin: -2px 0 4px;
 }

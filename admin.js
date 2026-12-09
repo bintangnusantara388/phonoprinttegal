@@ -25,6 +25,8 @@
     uploadedPreviewMap: Object.create(null),
     authenticated: false,
     initialized: false,
+    cloudAuthConfigured: false,
+    githubConfigured: false,
     username: null,
     runtime: "local",
     cloudMode: "local",
@@ -48,7 +50,8 @@
     authGateSection: document.getElementById("authGateSection"),
     authLoadingCard: document.getElementById("authLoadingCard"),
     offlineAuthNotice: document.getElementById("offlineAuthNotice"),
-    cloudGithubCard: document.getElementById("cloudGithubCard"),
+    cloudEnvNotice: document.getElementById("cloudEnvNotice"),
+    githubAltDetails: document.getElementById("githubAltDetails"),
     githubLoginError: document.getElementById("githubLoginError"),
     githubLoginForm: document.getElementById("githubLoginForm"),
     githubTokenInput: document.getElementById("githubTokenInput"),
@@ -69,6 +72,7 @@
     loginForm: document.getElementById("loginForm"),
     loginUsername: document.getElementById("loginUsername"),
     loginPassword: document.getElementById("loginPassword"),
+    loginSubmitBtn: document.getElementById("loginSubmitBtn"),
     loginError: document.getElementById("loginError"),
     adminWorkspaceWrap: document.getElementById("adminWorkspaceWrap"),
     statTotal: document.getElementById("statTotal"),
@@ -331,6 +335,13 @@
       return;
     }
     el.cloudSyncBanner.hidden = false;
+    if (state.transport === "cloud-api" && !state.githubConfigured) {
+      el.cloudSyncText.textContent =
+        customText ||
+        "Login online aktif • Tambahkan GITHUB_TOKEN di Vercel (Settings → Environment Variables) agar edit/upload otomatis terbit ke website, atau klik Export JSON.";
+      el.cloudSyncCommitLink.hidden = true;
+      return;
+    }
     el.cloudSyncText.textContent =
       customText ||
       "Mode Cloud Aktif (" +
@@ -561,7 +572,6 @@
       el.authGateSection.hidden = false;
       el.authLoadingCard.hidden = false;
       el.offlineAuthNotice.hidden = true;
-      el.cloudGithubCard.hidden = true;
       el.setupCard.hidden = true;
       el.loginCard.hidden = true;
       el.adminWorkspaceWrap.hidden = true;
@@ -574,7 +584,6 @@
     if (!isHttp) {
       el.authGateSection.hidden = false;
       el.offlineAuthNotice.hidden = false;
-      el.cloudGithubCard.hidden = true;
       el.setupCard.hidden = true;
       el.loginCard.hidden = true;
       el.adminWorkspaceWrap.hidden = true;
@@ -587,7 +596,6 @@
 
     if (state.authenticated) {
       el.authGateSection.hidden = true;
-      el.cloudGithubCard.hidden = true;
       el.setupCard.hidden = true;
       el.loginCard.hidden = true;
       el.adminWorkspaceWrap.hidden = false;
@@ -599,7 +607,9 @@
           "Mode Online (" + state.githubSession.repo + ") • Auto-deploy Vercel";
       } else if (state.transport === "cloud-api") {
         el.adminUserBadge.textContent = "Cloud: " + (state.username || "admin");
-        el.storageStatusText.textContent = "Sesi Cloud Aktif • Sinkron GitHub";
+        el.storageStatusText.textContent = state.githubConfigured
+          ? "Sesi Cloud Aktif • Sinkron GitHub"
+          : "Sesi Cloud Aktif • Perlu GITHUB_TOKEN";
       } else {
         el.adminUserBadge.textContent = "Masuk: " + (state.username || "admin");
         el.storageStatusText.textContent = "Sesi Admin Aktif • Simpan Permanen";
@@ -613,21 +623,25 @@
     el.cloudSyncBanner.hidden = true;
     el.authGateSection.hidden = false;
 
-    if (state.cloudMode === "github") {
-      el.cloudGithubCard.hidden = false;
-      el.setupCard.hidden = true;
-      el.loginCard.hidden = true;
-      el.storageStatusText.textContent = "Admin Online • Login Token GitHub";
-    } else if (!state.initialized) {
-      el.cloudGithubCard.hidden = true;
+    if (state.runtime === "local" && !state.initialized) {
       el.setupCard.hidden = false;
       el.loginCard.hidden = true;
       el.storageStatusText.textContent = "Pengaturan Akun Admin Pertama";
     } else {
-      el.cloudGithubCard.hidden = true;
       el.setupCard.hidden = true;
       el.loginCard.hidden = false;
-      el.storageStatusText.textContent = "Login Diperlukan";
+      if (el.cloudEnvNotice) {
+        el.cloudEnvNotice.hidden = state.runtime === "local" || state.cloudAuthConfigured;
+      }
+      if (el.githubAltDetails) {
+        el.githubAltDetails.hidden = state.runtime === "local";
+      }
+      el.storageStatusText.textContent =
+        state.runtime === "local"
+          ? "Login Diperlukan"
+          : state.cloudAuthConfigured
+          ? "Login Admin Online"
+          : "Login Admin • Siapkan Akun Vercel";
     }
   }
 
@@ -652,8 +666,7 @@
     return { res: res, data: data };
   }
 
-  async function enterGithubMode(prefillRepo, prefillBranch) {
-    state.cloudMode = "github";
+  async function tryRestoreGithubSession(prefillRepo, prefillBranch) {
     if (prefillRepo) state.githubRepoDefault = prefillRepo;
     if (prefillBranch) state.githubBranchDefault = prefillBranch;
     if (el.githubRepoInput && prefillRepo) el.githubRepoInput.value = prefillRepo;
@@ -669,17 +682,12 @@
         state.username = verified.owner;
         applyAuthUi(false);
         await Promise.all([loadArticles(), loadPhotoLibrary(), loadSoundSettings()]);
-        return;
+        return true;
       } catch (_err) {
         clearSavedGithubSession();
       }
     }
-
-    state.githubSession = null;
-    state.transport = "github";
-    state.authenticated = false;
-    state.username = null;
-    applyAuthUi(false);
+    return false;
   }
 
   async function checkAuthStatus() {
@@ -693,18 +701,22 @@
       if (result.res.ok) {
         if (result.data.runtime === "vercel") {
           state.runtime = "vercel";
+          state.cloudAuthConfigured = Boolean(result.data.cloudAuthConfigured);
+          state.githubConfigured = Boolean(result.data.githubConfigured);
           state.githubRepoDefault = result.data.githubRepo || DEFAULT_GITHUB_REPO;
           state.githubBranchDefault = result.data.githubBranch || DEFAULT_GITHUB_BRANCH;
-          if (!result.data.cloudAuthConfigured) {
-            await enterGithubMode(state.githubRepoDefault, state.githubBranchDefault);
+
+          if (await tryRestoreGithubSession(state.githubRepoDefault, state.githubBranchDefault)) {
             return;
           }
+
           state.cloudMode = "cloud-api";
           state.transport = "cloud-api";
         } else {
           state.runtime = "local";
           state.cloudMode = "local";
           state.transport = "local";
+          state.cloudAuthConfigured = true;
         }
 
         state.initialized = Boolean(result.data.initialized);
@@ -718,12 +730,26 @@
       }
       if (result.res.status === 404) {
         state.runtime = "static";
-        await enterGithubMode(DEFAULT_GITHUB_REPO, DEFAULT_GITHUB_BRANCH);
+        state.cloudAuthConfigured = false;
+        state.cloudMode = "github";
+        state.transport = "github";
+        if (!(await tryRestoreGithubSession(DEFAULT_GITHUB_REPO, DEFAULT_GITHUB_BRANCH))) {
+          state.authenticated = false;
+          state.username = null;
+          applyAuthUi(false);
+        }
         return;
       }
     } catch (_err) {
       state.runtime = "static";
-      await enterGithubMode(DEFAULT_GITHUB_REPO, DEFAULT_GITHUB_BRANCH);
+      state.cloudAuthConfigured = false;
+      state.cloudMode = "github";
+      state.transport = "github";
+      if (!(await tryRestoreGithubSession(DEFAULT_GITHUB_REPO, DEFAULT_GITHUB_BRANCH))) {
+        state.authenticated = false;
+        state.username = null;
+        applyAuthUi(false);
+      }
       return;
     }
     state.authenticated = false;
@@ -1438,8 +1464,20 @@
     el.loginForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       showAuthAlert(el.loginError, "");
+      if (state.runtime !== "local" && !state.cloudAuthConfigured) {
+        showAuthAlert(
+          el.loginError,
+          "Akun login online belum diatur di Vercel. Tambahkan ADMIN_USERNAME & ADMIN_PASSWORD di Vercel Environment Variables, atau masuk via 'Alternatif: Masuk dengan Token GitHub' di bawah."
+        );
+        return;
+      }
+
       const username = el.loginUsername.value.trim();
       const password = el.loginPassword.value;
+      if (el.loginSubmitBtn) {
+        el.loginSubmitBtn.disabled = true;
+        el.loginSubmitBtn.textContent = "Memeriksa akun...";
+      }
 
       try {
         const result = await apiFetch("/api/auth/login", {
@@ -1453,6 +1491,7 @@
         }
         state.initialized = true;
         state.authenticated = true;
+        state.transport = state.runtime === "local" ? "local" : "cloud-api";
         state.username = result.data.username;
         el.loginPassword.value = "";
         applyAuthUi(false);
@@ -1460,6 +1499,11 @@
         showToast("Login berhasil");
       } catch (_err) {
         showAuthAlert(el.loginError, "Gagal terhubung ke server.");
+      } finally {
+        if (el.loginSubmitBtn) {
+          el.loginSubmitBtn.disabled = false;
+          el.loginSubmitBtn.textContent = "Masuk ke Dashboard Admin";
+        }
       }
     });
 
